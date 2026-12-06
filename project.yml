@@ -1,0 +1,76 @@
+name: PixelMeasure
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+options:
+  bundleIdPrefix: com.janosorcsik
+  deploymentTarget:
+    macOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+
+packages:
+  KeyboardShortcuts:
+    url: https://github.com/sindresorhus/KeyboardShortcuts
+    exactVersion: 3.1.0
+
+targets:
+  PixelMeasure:
+    type: application
+    platform: macOS
+    sources:
+      - path: PixelMeasure
+    dependencies:
+      - package: KeyboardShortcuts
+    info:
+      path: PixelMeasure/Info.plist
+      properties:
+        CFBundleDisplayName: $(PRODUCT_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.developer-tools
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSArchitecturePriority: [arm64]
+        # Menu bar app: no Dock icon, no ⌘-tab entry.
+        LSUIElement: true
+        NSHumanReadableCopyright: ""
+    settings:
+      base:
+        PRODUCT_NAME: PixelMeasure
+        PRODUCT_BUNDLE_IDENTIFIER: com.janosorcsik.PixelMeasure
+      configs:
+        # The dev build runs next to the installed one: own name, bundle ID, TCC grant and defaults.
+        Debug:
+          PRODUCT_NAME: PixelMeasure Dev
+          PRODUCT_BUNDLE_IDENTIFIER: com.janosorcsik.PixelMeasure.debug
+    postBuildScripts:
+      - name: Strip unused localizations
+        basedOnDependencyAnalysis: false
+        script: |
+          res="${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}"
+          [ -d "$res" ] || exit 0
+          find "$res" -type d -name '*.lproj' | while read -r d; do
+            keep=0
+            for l in $KEEP_LOCALIZATIONS; do [ "$(basename "$d")" = "$l.lproj" ] && keep=1; done
+            [ "$keep" = 1 ] || rm -rf "$d"
+          done
+    scheme:
+      testTargets: [PixelMeasureTests]
+      gatherCoverageData: false
+
+  # No host app: running the tests must not launch PixelMeasure. The detection and unit sources
+  # are compiled straight into the bundle.
+  PixelMeasureTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: PixelMeasureTests
+      - path: PixelMeasure/Detection/EdgeDetector.swift
+      - path: PixelMeasure/Capture/PixelBuffer.swift
+      - path: PixelMeasure/Models/Settings.swift
+    dependencies:
+      - package: KeyboardShortcuts
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.janosorcsik.PixelMeasureTests
+        GENERATE_INFOPLIST_FILE: YES
